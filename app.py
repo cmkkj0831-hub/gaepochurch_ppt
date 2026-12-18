@@ -133,10 +133,7 @@ def page_create_ppt():
     elif archive_files:
         names = [f.name for f in archive_files]
         base_label = st.selectbox("기준 최종본 (기본: 가장 최근)", names, index=0)
-        with st.spinner("기준 PPT를 가져오는 중..."):
-            base_ppt_bytes = storage.read_archive(base_label)
-        if base_ppt_bytes is None:
-            st.error(f"{base_label} 파일을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+        # 최종본(약 30MB)은 [PPT 생성]을 누를 때 받아온다. 첫 화면이 바로 뜨도록.
     else:
         st.error("저장된 최종본이 없습니다. 위 체크박스로 기준 PPT를 직접 올려주세요.")
     if base_label:
@@ -188,14 +185,19 @@ def page_create_ppt():
             st.markdown(f"**{raw}번 ❌ 이미지 없음** — 이 성가는 PPT에 들어가지 않습니다.")
 
     st.subheader("5. PPT 만들기")
-    if st.button("🚀 PPT 생성", type="primary", disabled=base_ppt_bytes is None):
+    if st.button("🚀 PPT 생성", type="primary", disabled=not base_label):
         fields = {key: (st.session_state.get(f"f_{key}") or "").strip() or None for key in FIELD_KEYS}
         with st.spinner("PPT를 만드는 중..."):
             try:
-                result, report = generate(base_ppt_bytes, fields, hymn_numbers_from_state(),
-                                          storage.get_hymn_images)
-                name = filename_from_cover_date(fields.get('cover_date')) or "미사.pptx"
-                st.session_state.generated_ppt = (name, result, report)
+                if base_ppt_bytes is None:
+                    base_ppt_bytes = storage.read_archive(base_label)
+                if base_ppt_bytes is None:
+                    st.error(f"{base_label} 파일을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+                else:
+                    result, report = generate(base_ppt_bytes, fields, hymn_numbers_from_state(),
+                                              storage.get_hymn_images)
+                    name = filename_from_cover_date(fields.get('cover_date')) or "미사.pptx"
+                    st.session_state.generated_ppt = (name, result, report)
             except HymnTemplateError as e:
                 st.error(f"기준 PPT 구조 문제로 만들 수 없습니다: {e}")
             except StorageError as e:
@@ -438,6 +440,13 @@ def guarded(page):
 
 def main():
     st.title("⛪ 개포동성당 초등부 미사 PPT")
+    with st.expander("📱 휴대폰 홈 화면에 앱처럼 추가하기"):
+        st.markdown(
+            "- **아이폰**: Safari로 이 페이지를 열고 아래쪽 공유 버튼(□↑) → **홈 화면에 추가** → 추가. "
+            "'웹 앱으로 열기'가 보이면 켜 두세요.\n"
+            "- **안드로이드**: Chrome으로 이 페이지를 열고 오른쪽 위 ⋮ → **홈 화면에 추가** → 추가.\n\n"
+            "이후에는 홈 화면의 아이콘을 누르면 바로 열립니다."
+        )
     tab1, tab2, tab3 = st.tabs(["📝 PPT 만들기", "📤 최종본 올리기", "🎵 성가 관리"])
     with tab1:
         guarded(page_create_ppt)
