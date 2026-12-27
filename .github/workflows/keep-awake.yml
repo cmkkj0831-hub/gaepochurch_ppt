@@ -1,0 +1,23 @@
+# Streamlit 무료 서버는 한동안 접속이 없으면 잠든다.
+# 6시간마다 브라우저로 앱을 열어 잠들지 않게 한다. (Actions 탭에서 수동 실행도 가능)
+name: 앱 깨워 두기
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install playwright==1.66.0 && python -m playwright install --with-deps chromium
+      - run: python scripts/wake_app.py
